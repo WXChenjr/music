@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>答对即可领取音频</title>
+  <style>
+    body { font-family: -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial;
+           margin: 0; background:#f6f7fb; color:#222; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 24px; }
+    .card { background:#fff; border-radius:16px; padding:24px; box-shadow:0 6px 24px rgba(0,0,0,.08);}
+    h1 { font-size: 22px; margin:0 0 8px; }
+    p { line-height:1.65; }
+    .q { margin:16px 0; padding:16px; border:1px solid #eee; border-radius:12px; }
+    .q h3 { margin:0 0 12px; font-size:16px; }
+    .opt { display:block; margin:8px 0; }
+    input[type="text"]{ width:100%; padding:10px 12px; border:1px solid #ddd; border-radius:10px; font-size:16px;}
+    button { width:100%; padding:14px 16px; border:0; border-radius:12px; font-size:16px; cursor:pointer; }
+    .primary { background:#1f66ff; color:#fff; }
+    .secondary { background:#eef2ff; color:#1f3a8a; }
+    .hint { font-size:14px; color:#666; margin-top:8px;}
+    .err { color:#b42318; }
+    .ok { color:#067647; }
+    .footer { text-align:center; margin-top:16px; font-size:12px; color:#888;}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>小测验 · 答对即可领取音频</h1>
+      <p>请完成下列题目。全部正确后，会自动跳转到领取页面。</p>
+
+      <div class="q" data-q="1">
+        <h3>1. 最难忘的一次旅行？（单选）</h3>
+        <label class="opt"><input type="radio" name="q1" value="挪威"> 挪威</label>
+        <label class="opt"><input type="radio" name="q1" value="尼斯"> 尼斯</label>
+        <label class="opt"><input type="radio" name="q1" value="东欧"> 东欧</label>
+        <label class="opt"><input type="radio" name="q1" value="慕尼黑"> 慕尼黑</label>
+      </div>
+
+      <div class="q" data-q="2">
+        <h3>2. 每天都要干的事？（单选）</h3>
+        <label class="opt"><input type="radio" name="q2" value="逛超市"> 逛超市</label>
+        <label class="opt"><input type="radio" name="q2" value="开电脑"> 开电脑</label>
+        <label class="opt"><input type="radio" name="q2" value="刷手机"> 刷手机</label>
+        <label class="opt"><input type="radio" name="q2" value="搞抽象"> 搞抽象</label>
+      </div>
+
+      <div class="q" data-q="3">
+        <h3>3. 某个微信聊天日期是？（填空，格式如 29.02.26）</h3>
+        <input type="text" id="q3" placeholder="29.02.26" inputmode="text" autocomplete="off">
+      </div>
+
+      <button id="submit" class="primary">提交并验证</button>
+      <div id="msg" class="hint"></div>
+      <div class="footer">如遇问题请联系工作人员</div>
+    </div>
+  </div>
+
+  <script>
+    // === 配置区：把链接换成你的百度网盘分享 ===
+    const TARGET_LINK = "https://pan.baidu.com/s/1h_r6aSdhL1c664Tx_FFBuw?pwd=9gzg"; // TODO: 改为你的网盘链接
+	
+
+    // 正确答案（按你的要求设置）
+    const ANSWERS = {
+      q1: "慕尼黑",
+      q2: "搞抽象",
+      q3: "29.01.25" // 需与输入完全一致
+    };
+
+    // 简单防刷：错误3次后冷却10分钟（基于localStorage，非强安全）
+    const MAX_TRIES = 20;
+    const COOLDOWN_MS = 1 * 60 * 100;
+    const KEY = "quiz_tried";
+    const COOLDOWN_KEY = "quiz_cooldown_until";
+
+    function getNow(){ return Date.now(); }
+
+    function inCooldown() {
+      const until = parseInt(localStorage.getItem(COOLDOWN_KEY) || "0", 10);
+      return getNow() < until;
+    }
+
+    function addTry() {
+      const tried = parseInt(localStorage.getItem(KEY) || "0", 10) + 1;
+      localStorage.setItem(KEY, String(tried));
+      if (tried >= MAX_TRIES) {
+        localStorage.setItem(COOLDOWN_KEY, String(getNow() + COOLDOWN_MS));
+        localStorage.setItem(KEY, "0");
+      }
+    }
+
+    function resetTries() {
+      localStorage.setItem(KEY, "0");
+      localStorage.removeItem(COOLDOWN_KEY);
+    }
+
+    document.getElementById("submit").addEventListener("click", () => {
+      const msg = document.getElementById("msg");
+
+      if (inCooldown()) {
+        const leftMs = parseInt(localStorage.getItem(COOLDOWN_KEY),10) - getNow();
+        const left = Math.max(1, Math.ceil(leftMs/60000));
+        msg.innerHTML = `<span class="err">错误次数过多，请 ${left} 分钟后再试。</span>`;
+        return;
+      }
+
+      // 采集答案
+      const q1 = document.querySelector('input[name="q1"]:checked')?.value || "";
+      const q2 = document.querySelector('input[name="q2"]:checked')?.value || ""
+      const q3 = (document.getElementById("q3").value || "").trim();
+
+      // 校验
+      let ok = true;
+      if (q1 !== ANSWERS.q1) ok = false;
+      if (q2 !== ANSWERS.q2) ok = false;
+      if (q3 !== ANSWERS.q3) ok = false;
+
+      if (ok) {
+        msg.innerHTML = `<span class="ok">通过校验，正在跳转领取页面…</span>`;
+        resetTries();
+        setTimeout(() => { window.location.href = TARGET_LINK; }, 600);
+      } else {
+        addTry();
+        const remaining = MAX_TRIES - parseInt(localStorage.getItem(KEY)||"0",10);
+        if (remaining > 0) {
+          msg.innerHTML = `<span class="err">答案不正确，还可重试 ${remaining} 次。</span>`;
+        } else {
+          msg.innerHTML = `<span class="err">错误次数过多，已进入冷却，请稍后再试。</span>`;
+        }
+      }
+    });
+  </script>
+</body>
+</html>
